@@ -559,7 +559,7 @@ Shell() {
 
 Terminal() {
   if ! [ "mizuki$TERMINAL" = "mizuki" ]; then
-    info "Terminal : $TERMINAL"
+    info "Terminal" "$TERMINAL"
 
     log "Terminal : $TERMINAL"
   elif ! [ "x$TERM" = "x" ]; then
