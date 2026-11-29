@@ -478,6 +478,8 @@ Linux | MINGW* | MSYS* | CYGWIN*)
     Desktop() {
       if [ "x$DESKTOP_SESSION" != "x" ]; then
         info "Desktop" "$DESKTOP_SESSION"
+      elif [ "ena$XDG_CURRENT_DESKTOP" != "ena" ]; then
+        info "Desktop" "$XDG_CURRENT_DESKTOP"
       else
         err "Are you running in the ${UNDERLINE}tty$RESET${RED}?"
       fi
@@ -556,7 +558,11 @@ Shell() {
 }
 
 Terminal() {
-  if ! [ "x$TERM" = "x" ]; then
+  if ! [ "mizuki$TERMINAL" = "mizuki" ]; then
+    info "Terminal : $TERMINAL"
+
+    log "Terminal : $TERMINAL"
+  elif ! [ "x$TERM" = "x" ]; then
     info "Terminal" "$TERM"
 
     log "Terminal : $TERM"
