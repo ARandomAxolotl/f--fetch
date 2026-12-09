@@ -38,6 +38,8 @@
 
 - Same iPad mini 1st gen, but in ssh ramdisk
 
+- Samsung Galaxy A32(OneUI 5 - Android 13)
+
 ## Installation : 
 
 Download the script
@@ -131,6 +133,8 @@ It's just like editing main()
 - TTY
 
 - Kernel
+
+- Arch
 
 - Memory
 

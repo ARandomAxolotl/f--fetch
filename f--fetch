@@ -225,7 +225,20 @@ EOF
   exec 3<&-
 }
 
-if hascmd uname; then
+
+android() {
+    [ -n "$ANDROID_ROOT" ] ||
+    [ -n "$ANDROID_DATA" ] ||
+    {
+        hascmd getprop &&
+        [ -n "$(getprop ro.build.version.sdk 2>/dev/null)" ]
+    }
+}
+
+if android; then
+  OS=Android
+  log "Found OS : Android"
+elif hascmd uname; then
   OS=$(uname -s)
   log "Found OS : $OS"
 else
@@ -354,8 +367,10 @@ Darwin)
 
   ;;
 
-Linux | MINGW* | MSYS* | CYGWIN*)
-  if ! [ "$OS" = "Linux" ]; then
+Linux | MINGW* | MSYS* | CYGWIN* | Android)
+  if [ "$OS" = "Android" ]; then
+    err "${UNDERLINE}Android$RESET${RED} DETECTED.."
+  elif ! [ "$OS" = "Linux" ]; then
     err "${UNDERLINE}Windows$RESET${RED} DETECTED.."
   fi
 
@@ -396,6 +411,11 @@ Linux | MINGW* | MSYS* | CYGWIN*)
       }
       err "${UNDERLINE}/etc/os-release$RESET${RED} not found! Bro have no identity like Mafuyu."
     fi
+  elif [ "$OS" = "Android" ]; then
+    OS() {
+      OSVer="$(getprop ro.build.version.release)"
+      info "OS" "Android $OSVer"
+    }
   else
     if hascmd systeminfo && hascmd awk; then
       WinOS=$(systeminfo 2>/dev/null | awk -F': *' '$1 ~ /OS Name/ { print $2 }')
@@ -433,12 +453,17 @@ Linux | MINGW* | MSYS* | CYGWIN*)
       fi
       
       if [ "x$CPU" = "x" ]; then
-        CPU="$(awk -F: '/^vendor_id/ {gsub(/^[ \t]+/, "", $2); print $2; exit}' /proc/cpuinfo) CPU"
+        CPU="$(awk -F: '/^vendor_id/ {gsub(/^[ \t]+/, "", $2); print $2; exit}' /proc/cpuinfo)"
+      fi
+
+      if [ "$OS" = "Android" ]; then
+        CPU="$(getprop ro.soc.model)"
       fi
 
       if [ "x$CPU" = "x" ]; then
         CPU="$BOLD${RED}idk"
         err 'No idea what the hell is the cpu.'
+        return
       fi
       
       log "CPU : $CPU"
@@ -447,65 +472,95 @@ Linux | MINGW* | MSYS* | CYGWIN*)
     }
 
     Uptime() {
-      Uptime="$(awk '{printf "%d days, %02d:%02d:%02d\n", $1/86400, $1/3600%24, $1/60%60, $1%60}' /proc/uptime)"
+      Uptime="$(awk '{printf "%d days, %02d:%02d:%02d\n", $1/86400, $1/3600%24, $1/60%60, $1%60}' /proc/uptime 2>/dev/null)"
+      [ "mizuena$Uptime" = "mizuena" ] && return
       log "Uptime : $Uptime"
       info "Uptime" "$Uptime"
     }
 
-    if [ "$OS" = "Linux" ]; then
-      Init() {
-        init="$(awk '/^Name:/ {print $2; exit}' /proc/1/status)"
-        if [ "x$init" = "x" ]; then
-          init="$BOLD${RED}lol no"
-          err "Init so ${BOLD}${UNDERLINE}UNTUFF${RESET}${RED} it hides itself."
-        fi
+    case "$OS" in
+      Linux)
+        Init() {
+          init="$(awk '/^Name:/ {print $2; exit}' /proc/1/status)"
+          if [ "x$init" = "x" ]; then
+            init="$BOLD${RED}lol no"
+            err "Init so ${BOLD}${UNDERLINE}UNTUFF${RESET}${RED} it hides itself."
+          fi
         
-        log "Init : $init"
+          log "Init : $init"
 
-        info "Init" "$init"
-      }
-    else
-      Init() {
-        info "Init" "${YELLOW}wininit.exe"
-      }
-    fi
+          info "Init" "$init"
+        }
+        ;;
+      Android)
+        Init() {
+          info "Init" "${YELLOW}Android init"
+        }
+        ;;
+      *)
+        Init() {
+          info "Init" "${YELLOW}wininit.exe"
+        }
+      ;;
+  esac
 
   else
     err "WHAT THE FUCK THERE'S ${UNDERLINE}NO awk$RESET${RED}???"
   fi
 
-  if [ "$OS" = "Linux" ]; then
-    Desktop() {
-      if [ "x$DESKTOP_SESSION" != "x" ]; then
-        info "Desktop" "$DESKTOP_SESSION"
-      elif [ "ena$XDG_CURRENT_DESKTOP" != "ena" ]; then
-        info "Desktop" "$XDG_CURRENT_DESKTOP"
-      else
-        err "Are you running in the ${UNDERLINE}tty$RESET${RED}?"
-      fi
+  case "$OS" in
+    Linux)
+      Desktop() {
+        if [ "x$DESKTOP_SESSION" != "x" ]; then
+          info "Desktop" "$DESKTOP_SESSION"
+        elif [ "ena$XDG_CURRENT_DESKTOP" != "ena" ]; then
+          info "Desktop" "$XDG_CURRENT_DESKTOP"
+        else
+          err "Are you running in the ${UNDERLINE}tty$RESET${RED}?"
+        fi
 
-      log "Desktop : $DESKTOP_SESSION"
-    }
-  else
-    Desktop() {
-      info "Desktop" "${YELLOW}explorer.exe"
-    }
-  fi
+        log "Desktop : $DESKTOP_SESSION"
+      }
+      ;;
+    Android)
+      # if hascmd cut && hascmd tail; then
+      # Launcher="$(cmd package resolve-activity --brief --user 0 -a android.intent.action.MAIN -c android.intent.category.HOME | tail -n 1 | cut -d/ -f1)"
+      # echo $Launcher
+      #  Desktop() {
+      #    info "Launcher" "$(cmd package resolve-activity --brief --user 0 -a android.intent.action.MAIN -c android.intent.category.HOME | tail -n 1 | cut -d/ -f1)"
+      #  }
+      # else
+      Desktop() { :; }
+      #  err 'cut or/and tail is/are missing, cannot detect what home screen r u usin'
+      # fi
+      err "Android launcher detecting somehow broke so i disabled that"
+      
+      # idk why but uncomment this block make it stop
+      ;;
+    *)
+      Desktop() {
+        info "Desktop" "${YELLOW}explorer.exe"
+      }
+      ;;
+  esac
 
   if [ "$OS" = "Linux" ]; then
     if hascmd playerctl; then
-      title=$(playerctl metadata xesam:title)
-      if [ "x$title" != "x" ]; then
       log "playerctl exists!!!!!!! :)"
+      title=$(playerctl metadata xesam:title 2>/dev/null)
+      if [ "x$title" != "x" ]; then
+        log "THERE IS MUSIC!!!"
         Music() {
-          log "THERE IS MUSIC!!!"
           Artist=$(playerctl metadata xesam:artist)
           if ! [ "Mizuki$Artist" = "Mizuki" ]; then
             Artist="($Artist)"
           fi
-          printf '%-10s : %s%s : %s\n' \
-            "Music" "$GREEN$title" "$Artist" \
-            "$(playerctl metadata mpris:length | awk '{ s = int($1 / 1000000); printf "%d:%02d\n", int(s / 60), s % 60 }')$RESET"
+          if hascmd awk; then
+            Progress="$(playerctl metadata mpris:length | awk '{ s = int($1 / 1000000); printf "%d:%02d\n", int(s / 60), s % 60 }')"
+          fi
+          printf '%-10s : %s%s : %s%s\n' \
+            "Music" "$GREEN$title" "$Artist" "$Progress" \
+            "$RESET"
         }
         if [ "$LogoFromArtwork" = 1 ]; then
           if hascmd curl; then
@@ -528,7 +583,7 @@ Linux | MINGW* | MSYS* | CYGWIN*)
       err "Command '${UNDERLINE}playerctl$RESET${RED}' not found! No music information :( "
     fi
   else
-    err "Cannot get music information from ${UNDERLINE}Windows$RESET${RED} :(."
+    err "Cannot get music information from ${UNDERLINE}Windows/Android$RESET${RED} :(."
   fi
 
   LoadAVG() {
@@ -572,14 +627,20 @@ Terminal() {
 if hascmd uname; then
   Kernel() {
     info "Kernel" "$(uname -sr)"
+  }
+  Arch() {
     Arch="$(uname -p)"
+
     if [ "$Arch" = "unknown" ]; then
-      info "Arch" "$(uname -m)"
-      log "Arch : $(uname -m)"
-    else
-      info "Arch" "$Arch"
-      log "Arch : $Arch"
+      Arch="$(uname -m)"
     fi
+    
+    if [ "$OS" = "Android" ] && hascmd getprop; then
+      Arch="$Arch ($(getprop ro.product.cpu.abi))"
+    fi
+    
+    info "Arch" "$Arch"
+    log "Arch : $Arch"
   }
 else
   case "$OS" in
@@ -907,18 +968,18 @@ TransFlag(){
 }
 
 GPU() {
-    if hascmd lspci; then
-      if hascmd sed && hascmd grep; then
-        lspci | grep -Ei 'vga|3d|display' | sed 's/.*: //' |
-          while IFS= read -r gpu; do
-              info "GPU" "$gpu"
-          done
-      else
-        err "${UNDERLINE}sed and grep$RESET${RED} not found..cannot parse lspci output :("
-      fi
+  if hascmd lspci; then
+    if hascmd sed && hascmd grep; then
+      lspci | grep -Ei 'vga|3d|display' | sed 's/.*: //' |
+      while IFS= read -r gpu; do
+        info "GPU" "$gpu"
+      done
     else
-        err "Command '${UNDERLINE}lspci$RESET${RED}' not found! No GPU information :("
+      err "${UNDERLINE}sed and grep$RESET${RED} not found..cannot parse lspci output :("
     fi
+  else
+    err "Command '${UNDERLINE}lspci$RESET${RED}' not found! No GPU information :("
+  fi
 }
 
 Host(){
@@ -930,6 +991,9 @@ Host(){
       ;;
     Linux)
       info "Host" "A random linux computer."
+      ;;
+    Android)
+      info "Host" "$(getprop ro.product.model)"
       ;;
     MINGW* | MSYS* | CYGWIN*)
       info "Host" "A random Windows computer."
@@ -1014,6 +1078,7 @@ main() {
   TTY
   Break
   Kernel
+  Arch
   Memory
   CPU
   GPU
