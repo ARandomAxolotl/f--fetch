@@ -40,6 +40,8 @@
 
 - Samsung Galaxy A32(OneUI 5 - Android 13)
 
+- Debian 13 installer shell
+
 ## Installation : 
 
 Download the script
